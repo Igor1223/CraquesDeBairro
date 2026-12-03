@@ -103,8 +103,8 @@ func _build_overview_tab() -> void:
     page.add_child(next_match)
 
     var strength := Label.new()
-    strength.text = "Força média do elenco: %.1f   |   Jogadores: %d/%d   |   Formação: %s" % [
-        GameData.club_strength(), GameData.squad.size(), GameData.MAX_SQUAD, GameData.tactic
+    strength.text = "Força média do elenco: %.1f   |   Jogadores: %d/%d   |   Formação: %s   |   Folha semanal: %s" % [
+        GameData.club_strength(), GameData.squad.size(), GameData.MAX_SQUAD, GameData.tactic, _money(GameData.payroll_per_week())
     ]
     strength.add_theme_font_size_override("font_size", 18)
     page.add_child(strength)
@@ -171,9 +171,9 @@ func _build_squad_tab() -> void:
         var line := HBoxContainer.new()
         row.add_child(line)
         var details := Label.new()
-        details.text = "%s  •  %s  |  GER %d  |  %d anos  |  Condição %d%%  |  Gols %d" % [
-            player["name"], player["position"], player["rating"], player["age"],
-            player["fitness"], player.get("goals", 0)
+        details.text = "%s  •  %s  |  GER %d  |  %d anos  |  Cond. %d%%  |  Moral %d  |  Forma %d  |  Pot. %d  |  Lesão %d dias  |  Gols %d" % [
+            player["name"], player["position"], GameData.player_overall(player), player["age"],
+            player["fitness"], player.get("morale", 70), player.get("form", 50), player.get("potential", player["rating"]), player.get("injury_days", 0), player.get("goals", 0)
         ]
         details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         details.add_theme_font_size_override("font_size", 17)
