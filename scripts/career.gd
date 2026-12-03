@@ -103,8 +103,8 @@ func _build_overview_tab() -> void:
     page.add_child(next_match)
 
     var strength := Label.new()
-    strength.text = "Força média do elenco: %.1f   |   Jogadores: %d/%d   |   Formação: %s" % [
-        GameData.club_strength(), GameData.squad.size(), GameData.MAX_SQUAD, GameData.tactic
+    strength.text = "Força média do elenco: %.1f   |   Jogadores: %d/%d   |   Formação: %s   |   Folha semanal: %s" % [
+        GameData.club_strength(), GameData.squad.size(), GameData.MAX_SQUAD, GameData.tactic, _money(GameData.payroll_per_week())
     ]
     strength.add_theme_font_size_override("font_size", 18)
     page.add_child(strength)
@@ -171,9 +171,9 @@ func _build_squad_tab() -> void:
         var line := HBoxContainer.new()
         row.add_child(line)
         var details := Label.new()
-        details.text = "%s  •  %s  |  GER %d  |  %d anos  |  Condição %d%%  |  Gols %d" % [
-            player["name"], player["position"], player["rating"], player["age"],
-            player["fitness"], player.get("goals", 0)
+        details.text = "%s  •  %s  |  GER %d  |  %d anos  |  Cond. %d%%  |  Moral %d  |  Forma %d  |  Pot. %d  |  Lesão %d dias  |  Gols %d" % [
+            player["name"], player["position"], GameData.player_overall(player), player["age"],
+            player["fitness"], player.get("morale", 70), player.get("form", 50), player.get("potential", player["rating"]), player.get("injury_days", 0), player.get("goals", 0)
         ]
         details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         details.add_theme_font_size_override("font_size", 17)
@@ -266,11 +266,30 @@ func _play_next() -> void:
     get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 func _train() -> void:
-    if GameData.train_squad():
-        _refresh()
-        _show_message("Treinamento concluído", "O elenco recuperou condicionamento e alguns atletas podem ter evoluído.")
-    else:
-        _show_message("Saldo insuficiente", "Você precisa de R$ 12.000 para treinar o elenco.")
+    var dialog := ConfirmationDialog.new()
+    dialog.title = "CENTRO DE TREINAMENTO"
+    dialog.dialog_text = "Escolha o foco do treino. Cada sessão custa R$ 12.000."
+    dialog.ok_button_text = "INICIAR TREINO"
+    dialog.cancel_button_text = "CANCELAR"
+    var options := OptionButton.new()
+    options.add_item("Equilibrado — evolução geral", 0)
+    options.add_item("Ataque — chute e velocidade", 1)
+    options.add_item("Defesa — marcação e combate", 2)
+    options.add_item("Técnico — qualidade de passe", 3)
+    options.add_item("Físico — força e resistência", 4)
+    options.add_item("Recuperação — condicionamento", 5)
+    dialog.add_child(options)
+    dialog.confirmed.connect(func():
+        var focuses := ["balanced", "attack", "defense", "technical", "physical", "recovery"]
+        var focus: String = focuses[options.get_selected_id()]
+        if GameData.train_focus(focus):
+            _refresh()
+            _show_message("Treinamento concluído", "A sessão foi aplicada ao elenco. Confira os atributos, a moral e o condicionamento.")
+        else:
+            _show_message("Saldo insuficiente", "Você precisa de R$ 12.000 para realizar uma sessão.")
+    )
+    add_child(dialog)
+    dialog.popup_centered(Vector2i(520, 300))
 
 func _hire_player(player_id: String) -> void:
     if GameData.sign_player(player_id):

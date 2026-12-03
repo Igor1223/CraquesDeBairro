@@ -61,12 +61,18 @@ func _create_teams() -> void:
     var rival_strength := randf_range(56.0, 74.0)
     for i in range(PLAYER_COUNT):
         var player: Dictionary = selected[i]
-        var rating := float(player.get("rating", 60))
+        var rating := float(GameData.player_overall(player))
         var fitness := float(player.get("fitness", 100)) / 100.0
+        var morale := float(player.get("morale", 70)) / 100.0
+        var injury_penalty := 0.72 if int(player.get("injury_days", 0)) > 0 else 1.0
         home.append({
             "pos": home_spots[i], "number": i + 1,
-            "speed": 0.30 + (rating / 100.0) * 0.18 * fitness,
-            "skill": clampf(rating / 100.0 * fitness, 0.35, 0.95),
+            "speed": 0.30 + (float(player.get("pace", rating)) / 100.0) * 0.18 * fitness * injury_penalty,
+            "skill": clampf(rating / 100.0 * fitness * (0.85 + morale * 0.15) * injury_penalty, 0.25, 0.98),
+            "shooting": float(player.get("shooting", rating)) / 100.0,
+            "passing": float(player.get("passing", rating)) / 100.0,
+            "defending": float(player.get("defending", rating)) / 100.0,
+            "physical": float(player.get("physical", rating)) / 100.0,
             "position": str(player.get("position", "MEI"))
         })
         var rival_rating := clampf(rival_strength + randf_range(-9.0, 9.0), 48.0, 82.0)
@@ -116,7 +122,9 @@ func _select_lineup() -> Array[Dictionary]:
                 continue
             if not group.has(str(player["position"])):
                 continue
-            var score := float(player["rating"]) * (float(player["fitness"]) / 100.0)
+            if int(player.get("injury_days", 0)) > 0:
+                continue
+            var score := float(GameData.player_overall(player)) * (float(player["fitness"]) / 100.0) * (0.85 + float(player.get("morale", 70)) / 1000.0)
             if score > best_rating:
                 best_rating = score
                 best_index = i
@@ -283,7 +291,8 @@ func _move_players(dt: float) -> void:
         var attack_direction := 1.0 if carrier_team == 0 else -1.0
         var skill := float(carrier["skill"])
         if action_cooldown <= 0.0 and carrier_pos.x * attack_direction > 0.42 and randf() < (0.0010 + skill * 0.0015):
-            _shoot(attack_direction, skill)
+            var shooting_skill := float(carrier.get("shooting", skill)) * 0.65 + skill * 0.35
+            _shoot(attack_direction, shooting_skill)
         elif action_cooldown <= 0.0 and randf() < 0.014:
             _pass_ball()
 
@@ -319,7 +328,9 @@ func _pass_ball() -> void:
         var player_pos: Vector2 = team[i]["pos"]
         var progress := player_pos.x * direction
         var distance := (player_pos - ball).length()
-        var score := progress * 0.7 - distance * 0.35 + randf_range(-0.08, 0.08)
+        var passing_quality := float(team[carrier_index].get("passing", 0.5))
+        var receiver_quality := float(team[i].get("passing", 0.5))
+        var score := progress * 0.7 - distance * 0.35 + passing_quality * 0.12 + receiver_quality * 0.05 + randf_range(-0.08, 0.08)
         if score > best_score:
             best_score = score
             best_index = i
