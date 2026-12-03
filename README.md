@@ -1,20 +1,37 @@
 # Craques de Bairro ⚽
 
-Jogo de futebol 2D com apresentação isométrica, partidas automáticas e gerenciamento de clube. Projeto Godot 4, orientado a Android em paisagem.
+Jogo mobile de futebol 2D com apresentação isométrica, partidas automáticas e modo carreira offline. Desenvolvido em Godot 4.4.1, com foco em Android e orientação horizontal.
 
-## Estado do projeto
-Esta versão é uma **primeira versão jogável/MVP em desenvolvimento**, não um produto final. Inclui menu, partida automática, placar, cronômetro, pausa, aceleração, carreira local básica e dados fictícios. Ainda serão necessárias rodadas de testes e evolução da IA, regras, arte, áudio e conteúdo.
+## O que já existe nesta versão
 
-## Executar
-1. Instale Godot 4.4.1 (ou versão 4.x compatível).
-2. Importe `project.godot`.
-3. Execute a cena principal com F6/F5.
+- Menu principal e configurações de velocidade.
+- Partidas automáticas 7 contra 7, com movimentação, passes, desarmes, finalizações, gols e cronômetro de 90 minutos em tempo acelerado.
+- Placar, comentários de jogo, posse de bola, finalizações, pausa e velocidade 1x/2x.
+- Modo carreira com campeonato de 8 clubes e 14 rodadas.
+- Classificação com pontos, vitórias, empates, derrotas e saldo de gols.
+- Elenco com posições, idade, avaliação, condicionamento e gols.
+- Mercado de transferências, contratação, venda e limite de 18 atletas.
+- Treinamento com custo e recuperação de condicionamento.
+- Esquemas táticos selecionáveis e força do elenco influenciando a simulação.
+- Nome do clube editável e progresso salvo localmente.
+- Partida rápida separada da carreira.
+
+## Executar no computador
+
+1. Instale Godot 4.4.1.
+2. Importe o arquivo project.godot.
+3. Execute a cena principal.
 
 ## Android
-O workflow GitHub Actions em `.github/workflows/android.yml` valida o projeto e tenta exportar APK. O artefato será publicado na execução do workflow quando a exportação Android estiver disponível. Para Google Play, será necessário configurar assinatura de release e exportar AAB; nunca coloque chaves privadas no repositório.
 
-## Controles
-As partidas são automáticas. O usuário pode pausar, retomar, acelerar e retornar ao menu.
+O workflow **Android APK** valida os scripts, executa testes automáticos da carreira e tenta exportar o APK para aparelhos ARM64. A cada atualização da branch main, o GitHub Actions executa a compilação. O APK só será disponibilizado quando a etapa de exportação for concluída e o artefato for publicado.
 
-## Privacidade e conteúdo
-Não há login, publicidade, analytics ou coleta de dados nesta versão. O progresso da carreira é salvo localmente no dispositivo. Todos os nomes e clubes são fictícios.
+## Testes automatizados
+
+O teste em tests/smoke_test.gd verifica calendário e classificação de 8 clubes, pontuação e registro dos resultados, atualização da tabela por rodada, mercado, contratação e treinamento, encerramento de temporada e geração de novo calendário.
+
+## Estado honesto do desenvolvimento
+
+Esta é uma versão de desenvolvimento avançada, ainda não um jogo comercial final. O motor e os sistemas principais estão sendo construídos e precisam de testes reais em aparelhos Android. Ainda faltam arte final e animações profissionais, efeitos sonoros, mais profundidade tática, competições adicionais, balanceamento e uma rodada completa de testes de jogabilidade. Não há login, publicidade, analytics ou sincronização em nuvem; os dados ficam no dispositivo.
+
+Todos os clubes e atletas são fictícios.
