@@ -110,14 +110,6 @@ func _create_schedule() -> void:
             "played": false
         })
 
-    # Rival matches are simulated so the standings contain a full league table.
-    for i in range(schedule.size()):
-        var fixture: Dictionary = schedule[i]
-        if int(fixture["home_id"]) != 0 and int(fixture["away_id"]) != 0:
-            fixture["home_score"] = randi_range(0, 3)
-            fixture["away_score"] = randi_range(0, 3)
-            fixture["played"] = true
-            schedule[i] = fixture
 
 func current_fixture() -> Dictionary:
     for fixture in schedule:
@@ -209,6 +201,15 @@ func apply_match_result(club_score: int, opponent_score: int) -> void:
         fixture["away_score"] = club_score
     fixture["played"] = true
     schedule[fixture_index] = fixture
+    var completed_round := int(fixture["round"])
+    for i in range(schedule.size()):
+        var rival_fixture: Dictionary = schedule[i]
+        if int(rival_fixture["round"]) == completed_round and not bool(rival_fixture["played"]):
+            if int(rival_fixture["home_id"]) != 0 and int(rival_fixture["away_id"]) != 0:
+                rival_fixture["home_score"] = randi_range(0, 3)
+                rival_fixture["away_score"] = randi_range(0, 3)
+                rival_fixture["played"] = true
+                schedule[i] = rival_fixture
     matchday += 1
     _recalculate_club_record()
 
