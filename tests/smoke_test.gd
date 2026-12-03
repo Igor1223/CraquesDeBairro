@@ -18,6 +18,8 @@ func _run_tests() -> void:
     assert(data.played == 1, "A partida precisa entrar no histórico.")
     assert(data.wins == 1 and data.league_points == 3, "Vitória deve render 3 pontos.")
     assert(data.goals_for == 2 and data.goals_against == 1, "Gols precisam ser contabilizados.")
+    for team_row in data.league_table():
+        assert(int(team_row["played"]) == 1, "Cada clube deve disputar uma partida por rodada.")
 
     data.balance = 500000
     data.refresh_market()
