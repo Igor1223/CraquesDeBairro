@@ -1,7 +1,7 @@
 extends Node
 
 const SAVE_PATH := "user://career_save.cfg"
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const MAX_SQUAD := 18
 const TRAINING_COST := 12000
 
@@ -66,7 +66,19 @@ func _player(player_name: String, position: String, rating: int, age: int) -> Di
         "fitness": 100,
         "value": _player_value(rating, age),
         "goals": 0,
-        "assists": 0
+        "assists": 0,
+        "pace": clampi(rating + randi_range(-12, 12), 25, 99),
+        "shooting": clampi(rating + randi_range(-12, 12) + (8 if position == "ATA" else 0), 25, 99),
+        "passing": clampi(rating + randi_range(-12, 12) + (6 if position in ["MEI", "VOL"] else 0), 25, 99),
+        "defending": clampi(rating + randi_range(-12, 12) + (10 if position in ["ZAG", "LAT", "VOL"] else -8), 20, 99),
+        "physical": clampi(rating + randi_range(-10, 10), 25, 99),
+        "potential": clampi(rating + randi_range(4, 24) if age < 24 else rating + randi_range(0, 8), rating, 99),
+        "morale": randi_range(65, 88),
+        "form": 50,
+        "injury_days": 0,
+        "contract_years": randi_range(1, 4),
+        "salary": maxi(800, rating * rating * 2),
+        "preferred_foot": ["Direito", "Esquerdo"][randi_range(0, 1)]
     }
 
 func _normalize_squad() -> void:
@@ -79,7 +91,21 @@ func _normalize_squad() -> void:
         player["fitness"] = clampi(int(player.get("fitness", 100)), 0, 100)
         player["rating"] = clampi(int(player.get("rating", 50)), 1, 99)
         player["age"] = int(player.get("age", 20))
-        player["value"] = int(player.get("value", _player_value(int(player["rating"]), int(player["age"]))))
+        var base_rating := int(player["rating"])
+        var base_age := int(player["age"])
+        player["pace"] = clampi(int(player.get("pace", base_rating)), 1, 99)
+        player["shooting"] = clampi(int(player.get("shooting", base_rating)), 1, 99)
+        player["passing"] = clampi(int(player.get("passing", base_rating)), 1, 99)
+        player["defending"] = clampi(int(player.get("defending", base_rating)), 1, 99)
+        player["physical"] = clampi(int(player.get("physical", base_rating)), 1, 99)
+        player["potential"] = clampi(int(player.get("potential", mini(99, base_rating + (12 if base_age < 24 else 4)))), base_rating, 99)
+        player["morale"] = clampi(int(player.get("morale", 75)), 0, 100)
+        player["form"] = clampi(int(player.get("form", 50)), 0, 100)
+        player["injury_days"] = maxi(0, int(player.get("injury_days", 0)))
+        player["contract_years"] = clampi(int(player.get("contract_years", 2)), 0, 5)
+        player["salary"] = maxi(0, int(player.get("salary", base_rating * base_rating * 2)))
+        player["preferred_foot"] = str(player.get("preferred_foot", "Direito"))
+        player["value"] = int(player.get("value", _player_value(base_rating, base_age)))
         squad[i] = player
 
 func _player_value(rating: int, age: int) -> int:
@@ -239,7 +265,13 @@ func apply_match_result(club_score: int, opponent_score: int) -> void:
 
     for i in range(squad.size()):
         var player: Dictionary = squad[i]
-        player["fitness"] = maxi(42, int(player.get("fitness", 100)) - randi_range(5, 11))
+        var played_minutes_penalty := randi_range(5, 11)
+        player["fitness"] = maxi(35, int(player.get("fitness", 100)) - played_minutes_penalty)
+        player["morale"] = clampi(int(player.get("morale", 70)) + (5 if club_score > opponent_score else (-3 if club_score < opponent_score else 1)), 0, 100)
+        player["form"] = clampi(int(player.get("form", 50)) + (7 if club_score > opponent_score else (-5 if club_score < opponent_score else 2)), 0, 100)
+        player["injury_days"] = maxi(0, int(player.get("injury_days", 0)) - 7)
+        if int(player.get("injury_days", 0)) == 0 and int(player["fitness"]) < 55 and randf() < 0.035:
+            player["injury_days"] = randi_range(5, 28)
         squad[i] = player
 
     if matchday >= 14:
@@ -387,18 +419,76 @@ func sell_player(player_id: String) -> bool:
     return false
 
 func train_squad() -> bool:
+    return train_focus("balanced")
+
+func train_focus(focus: String) -> bool:
     if balance < TRAINING_COST:
+        return false
+    if focus not in ["balanced", "attack", "defense", "technical", "physical", "recovery"]:
         return false
     balance -= TRAINING_COST
     for i in range(squad.size()):
         var player: Dictionary = squad[i]
-        player["fitness"] = mini(100, int(player.get("fitness", 100)) + 22)
-        if int(player["rating"]) < 90 and randf() < 0.22:
-            player["rating"] = int(player["rating"]) + 1
+        player["fitness"] = mini(100, int(player.get("fitness", 100)) + (30 if focus == "recovery" else 12))
+        player["morale"] = clampi(int(player.get("morale", 70)) + 3, 0, 100)
+        if focus != "recovery" and int(player["rating"]) < int(player["potential"]) and randf() < 0.18:
+            var attribute := "passing"
+            match focus:
+                "attack":
+                    attribute = "shooting" if str(player["position"]) == "ATA" else "pace"
+                "defense":
+                    attribute = "defending"
+                "technical":
+                    attribute = "passing"
+                "physical":
+                    attribute = "physical"
+                _:
+                    attribute = ["pace", "shooting", "passing", "defending", "physical"][randi_range(0, 4)]
+            player[attribute] = mini(99, int(player.get(attribute, 50)) + 1)
+            var attributes_total := int(player["pace"]) + int(player["shooting"]) + int(player["passing"]) + int(player["defending"]) + int(player["physical"])
+            player["rating"] = clampi(roundi(float(attributes_total) / 5.0), 1, 99)
             player["value"] = _player_value(int(player["rating"]), int(player["age"]))
         squad[i] = player
     save_game()
     return true
+
+func rest_squad() -> void:
+    for i in range(squad.size()):
+        var player: Dictionary = squad[i]
+        player["fitness"] = mini(100, int(player.get("fitness", 100)) + 18)
+        player["injury_days"] = maxi(0, int(player.get("injury_days", 0)) - 3)
+        player["morale"] = clampi(int(player.get("morale", 70)) + 1, 0, 100)
+        squad[i] = player
+    save_game()
+
+func available_squad() -> Array[Dictionary]:
+    var available: Array[Dictionary] = []
+    for player in squad:
+        if int(player.get("injury_days", 0)) <= 0:
+            available.append(player)
+    return available
+
+func payroll_per_week() -> int:
+    var total := 0
+    for player in squad:
+        total += int(player.get("salary", 0))
+    return total
+
+func player_overall(player: Dictionary) -> int:
+    var position := str(player.get("position", "MEI"))
+    var weights := {
+        "GOL": {"pace": 0.05, "shooting": 0.02, "passing": 0.18, "defending": 0.25, "physical": 0.50},
+        "ZAG": {"pace": 0.10, "shooting": 0.02, "passing": 0.16, "defending": 0.48, "physical": 0.24},
+        "LAT": {"pace": 0.24, "shooting": 0.08, "passing": 0.22, "defending": 0.26, "physical": 0.20},
+        "VOL": {"pace": 0.12, "shooting": 0.08, "passing": 0.28, "defending": 0.30, "physical": 0.22},
+        "MEI": {"pace": 0.14, "shooting": 0.20, "passing": 0.38, "defending": 0.08, "physical": 0.20},
+        "ATA": {"pace": 0.25, "shooting": 0.42, "passing": 0.14, "defending": 0.02, "physical": 0.17}
+    }
+    var profile: Dictionary = weights.get(position, weights["MEI"])
+    var total := 0.0
+    for key in profile:
+        total += float(player.get(key, 50)) * float(profile[key])
+    return roundi(total)
 
 func set_club_name(new_name: String) -> bool:
     var clean_name := new_name.strip_edges()
