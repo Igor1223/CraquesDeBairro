@@ -101,10 +101,10 @@ func _settings() -> void:
     layout.add_theme_constant_override("separation", 12)
     dialog.add_child(layout)
 
-    var sound := CheckButton.new()
-    sound.text = "Efeitos sonoros"
-    sound.button_pressed = GameData.sound_enabled
-    layout.add_child(sound)
+    var audio_note := Label.new()
+    audio_note.text = "Áudio e efeitos sonoros serão adicionados em uma próxima atualização."
+    audio_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    layout.add_child(audio_note)
 
     var speed_label := Label.new()
     speed_label.text = "Velocidade inicial das partidas"
@@ -116,7 +116,6 @@ func _settings() -> void:
     layout.add_child(speed)
 
     dialog.confirmed.connect(func():
-        GameData.sound_enabled = sound.button_pressed
         GameData.match_speed = 1.0 if speed.get_selected_id() == 1 else 2.0
         GameData.save_game()
     )
