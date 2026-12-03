@@ -9,6 +9,11 @@ on:
 
 env:
   GODOT_VERSION: 4.4.1
+  ANDROID_HOME: /usr/lib/android-sdk
+  ANDROID_SDK_ROOT: /usr/lib/android-sdk
+  GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/debug.keystore
+  GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+  GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
 
 jobs:
   build-android:
@@ -29,23 +34,30 @@ jobs:
               cp -a "/root/.local/share/godot/export_templates/$GODOT_VERSION.stable" "$HOME/.local/share/godot/export_templates/"
             fi
           fi
-          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<'EOF'
+          SETTINGS="$HOME/.config/godot/editor_settings-4.4.tres"
+          cat > "$SETTINGS" <<'EOF'
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           export/android/android_sdk_path = "/usr/lib/android-sdk"
+          export/android/adb = "/usr/bin/adb"
+          export/android/jarsigner = "/usr/bin/jarsigner"
           export/android/debug_keystore = "/root/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           export/android/force_system_user = false
+          export/android/shutdown_adb_on_exit = true
           EOF
-          echo "Godot templates:"
-          find "$HOME/.local/share/godot/export_templates" -maxdepth 2 -type f | head -20
+          test -f "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable/android_debug.apk"
+          test -f "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable/android_release.apk"
           test -f "/root/debug.keystore"
-          test -d "/usr/lib/android-sdk"
+          test -d "$ANDROID_HOME/platform-tools"
           test -x "/usr/lib/jvm/java-17-openjdk-amd64/bin/java"
+          test -x "/usr/bin/adb"
+          test -x "/usr/bin/jarsigner"
+          echo "Godot templates and Android SDK verified."
 
-      - name: Validate project files
+      - name: Validate project and GDScript
         run: |
           godot --version
           godot --headless --editor --path . --quit
@@ -55,6 +67,8 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/CraquesDeBairro.apk
           test -s build/CraquesDeBairro.apk
+          file build/CraquesDeBairro.apk
+          unzip -t build/CraquesDeBairro.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
