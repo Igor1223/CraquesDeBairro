@@ -266,11 +266,30 @@ func _play_next() -> void:
     get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 func _train() -> void:
-    if GameData.train_squad():
-        _refresh()
-        _show_message("Treinamento concluído", "O elenco recuperou condicionamento e alguns atletas podem ter evoluído.")
-    else:
-        _show_message("Saldo insuficiente", "Você precisa de R$ 12.000 para treinar o elenco.")
+    var dialog := ConfirmationDialog.new()
+    dialog.title = "CENTRO DE TREINAMENTO"
+    dialog.dialog_text = "Escolha o foco do treino. Cada sessão custa R$ 12.000."
+    dialog.ok_button_text = "INICIAR TREINO"
+    dialog.cancel_button_text = "CANCELAR"
+    var options := OptionButton.new()
+    options.add_item("Equilibrado — evolução geral", 0)
+    options.add_item("Ataque — chute e velocidade", 1)
+    options.add_item("Defesa — marcação e combate", 2)
+    options.add_item("Técnico — qualidade de passe", 3)
+    options.add_item("Físico — força e resistência", 4)
+    options.add_item("Recuperação — condicionamento", 5)
+    dialog.add_child(options)
+    dialog.confirmed.connect(func():
+        var focuses := ["balanced", "attack", "defense", "technical", "physical", "recovery"]
+        var focus: String = focuses[options.get_selected_id()]
+        if GameData.train_focus(focus):
+            _refresh()
+            _show_message("Treinamento concluído", "A sessão foi aplicada ao elenco. Confira os atributos, a moral e o condicionamento.")
+        else:
+            _show_message("Saldo insuficiente", "Você precisa de R$ 12.000 para realizar uma sessão.")
+    )
+    add_child(dialog)
+    dialog.popup_centered(Vector2i(520, 300))
 
 func _hire_player(player_id: String) -> void:
     if GameData.sign_player(player_id):
