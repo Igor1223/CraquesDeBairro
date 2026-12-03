@@ -291,7 +291,8 @@ func _move_players(dt: float) -> void:
         var attack_direction := 1.0 if carrier_team == 0 else -1.0
         var skill := float(carrier["skill"])
         if action_cooldown <= 0.0 and carrier_pos.x * attack_direction > 0.42 and randf() < (0.0010 + skill * 0.0015):
-            _shoot(attack_direction, skill)
+            var shooting_skill := float(carrier.get("shooting", skill)) * 0.65 + skill * 0.35
+            _shoot(attack_direction, shooting_skill)
         elif action_cooldown <= 0.0 and randf() < 0.014:
             _pass_ball()
 
@@ -327,7 +328,9 @@ func _pass_ball() -> void:
         var player_pos: Vector2 = team[i]["pos"]
         var progress := player_pos.x * direction
         var distance := (player_pos - ball).length()
-        var score := progress * 0.7 - distance * 0.35 + randf_range(-0.08, 0.08)
+        var passing_quality := float(team[carrier_index].get("passing", 0.5))
+        var receiver_quality := float(team[i].get("passing", 0.5))
+        var score := progress * 0.7 - distance * 0.35 + passing_quality * 0.12 + receiver_quality * 0.05 + randf_range(-0.08, 0.08)
         if score > best_score:
             best_score = score
             best_index = i
