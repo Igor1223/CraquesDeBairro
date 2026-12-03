@@ -54,14 +54,8 @@ func _ready() -> void:
 func _create_teams() -> void:
     home.clear()
     away.clear()
-    var home_spots := [
-        Vector2(-0.82, 0), Vector2(-0.57, -0.50), Vector2(-0.57, 0.50),
-        Vector2(-0.20, -0.45), Vector2(-0.20, 0.45), Vector2(0.13, -0.20), Vector2(0.13, 0.20)
-    ]
-    var away_spots := [
-        Vector2(0.82, 0), Vector2(0.57, -0.50), Vector2(0.57, 0.50),
-        Vector2(0.20, -0.45), Vector2(0.20, 0.45), Vector2(-0.13, -0.20), Vector2(-0.13, 0.20)
-    ]
+    var home_spots: Array[Vector2] = _formation_spots(GameData.tactic, false)
+    var away_spots: Array[Vector2] = _formation_spots("4-4-2", true)
     var selected := _select_lineup()
     var club_strength := GameData.club_strength()
     var rival_strength := randf_range(56.0, 74.0)
@@ -85,6 +79,29 @@ func _create_teams() -> void:
     # Small team-strength edge keeps the league tied to squad development.
     for athlete in away:
         athlete["skill"] = clampf(float(athlete["skill"]) + (rival_strength - club_strength) / 350.0, 0.35, 0.92)
+
+func _formation_spots(formation: String, mirrored: bool) -> Array[Vector2]:
+    var spots: Array[Vector2]
+    match formation:
+        "4-4-2":
+            spots = [
+                Vector2(-0.82, 0), Vector2(-0.58, -0.48), Vector2(-0.58, 0.48),
+                Vector2(-0.12, -0.55), Vector2(-0.12, 0.55), Vector2(0.34, -0.25), Vector2(0.34, 0.25)
+            ]
+        "3-5-2":
+            spots = [
+                Vector2(-0.82, 0), Vector2(-0.54, -0.45), Vector2(-0.54, 0.45),
+                Vector2(-0.08, -0.58), Vector2(0.02, 0), Vector2(-0.08, 0.58), Vector2(0.36, 0)
+            ]
+        _:
+            spots = [
+                Vector2(-0.82, 0), Vector2(-0.57, -0.50), Vector2(-0.57, 0.50),
+                Vector2(-0.20, -0.45), Vector2(-0.20, 0.45), Vector2(0.13, -0.20), Vector2(0.13, 0.20)
+            ]
+    if mirrored:
+        for i in range(spots.size()):
+            spots[i] = Vector2(-spots[i].x, spots[i].y)
+    return spots
 
 func _select_lineup() -> Array[Dictionary]:
     var chosen: Array[Dictionary] = []
@@ -265,7 +282,7 @@ func _move_players(dt: float) -> void:
 
         var attack_direction := 1.0 if carrier_team == 0 else -1.0
         var skill := float(carrier["skill"])
-        if action_cooldown <= 0.0 and carrier_pos.x * attack_direction > 0.42 and randf() < (0.018 + skill * 0.012):
+        if action_cooldown <= 0.0 and carrier_pos.x * attack_direction > 0.42 and randf() < (0.0010 + skill * 0.0015):
             _shoot(attack_direction, skill)
         elif action_cooldown <= 0.0 and randf() < 0.014:
             _pass_ball()
@@ -322,7 +339,8 @@ func _move_ball(dt: float) -> void:
         ball_velocity.y *= -0.55
     if ball.x > 0.99:
         if absf(ball.y) < 0.23:
-            _score_goal(0)
+            if not _goalkeeper_saves(0):
+                _score_goal(0)
         else:
             ball.x = 0.97
             ball_velocity.x *= -0.55
@@ -330,12 +348,28 @@ func _move_ball(dt: float) -> void:
             action_cooldown = 0.8
     elif ball.x < -0.99:
         if absf(ball.y) < 0.23:
-            _score_goal(1)
+            if not _goalkeeper_saves(1):
+                _score_goal(1)
         else:
             ball.x = -0.97
             ball_velocity.x *= -0.55
             commentary = "A bola passou perto! Tiro de meta."
             action_cooldown = 0.8
+
+func _goalkeeper_saves(scoring_team: int) -> bool:
+    var defending: Array = away if scoring_team == 0 else home
+    var keeper: Dictionary = defending[0]
+    var save_chance := 0.12 + float(keeper["skill"]) * 0.32
+    if randf() >= save_chance:
+        return false
+    ball.x = 0.88 if scoring_team == 0 else -0.88
+    ball.y = randf_range(-0.18, 0.18)
+    ball_velocity = Vector2(-1.0 if scoring_team == 0 else 1.0, randf_range(-0.12, 0.12)) * 0.38
+    carrier_team = 1 - scoring_team
+    carrier_index = 0
+    commentary = "QUE DEFESA! O goleiro salvou o time."
+    action_cooldown = 1.3
+    return true
 
 func _score_goal(team_id: int) -> void:
     if team_id == 0:
