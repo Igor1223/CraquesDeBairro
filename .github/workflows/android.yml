@@ -62,6 +62,9 @@ jobs:
           godot --version
           godot --headless --editor --path . --quit
 
+      - name: Run career and league smoke tests
+        run: godot --headless --path . --script tests/smoke_test.gd
+
       - name: Export Android APK
         run: |
           mkdir -p build
