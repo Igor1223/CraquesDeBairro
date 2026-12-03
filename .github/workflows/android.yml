@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  GODOT_VERSION: 4.4.1
+
 jobs:
   build-android:
     name: Validate and export Android APK
@@ -16,6 +19,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Prepare Godot export environment
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
+          if [ "$HOME" != "/root" ]; then
+            if [ -d /root/.config/godot ]; then cp -a /root/.config/godot "$HOME/.config/"; fi
+            if [ -d "/root/.local/share/godot/export_templates/$GODOT_VERSION.stable" ]; then
+              cp -a "/root/.local/share/godot/export_templates/$GODOT_VERSION.stable" "$HOME/.local/share/godot/export_templates/"
+            fi
+          fi
 
       - name: Validate project files
         run: |
