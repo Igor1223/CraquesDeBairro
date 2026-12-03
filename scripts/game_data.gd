@@ -28,6 +28,7 @@ var goals_for := 0
 var goals_against := 0
 var sound_enabled := true
 var match_speed := 1.0
+var quick_match_mode := false
 var tactic := "4-3-3"
 var squad: Array[Dictionary] = []
 var schedule: Array[Dictionary] = []
