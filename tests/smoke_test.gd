@@ -1,7 +1,7 @@
 extends SceneTree
 
-func _initialize() -> void:
-    _run_tests()
+func _init() -> void:
+    call_deferred("_run_tests")
 
 func _expect(condition: bool, message: String) -> bool:
     if not condition:
