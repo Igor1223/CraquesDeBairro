@@ -242,7 +242,7 @@ func _build_table_tab() -> void:
     var position := 1
     for team in GameData.league_table():
         var row := Label.new()
-        row.text = "%02d   %-25s %3d  %2d  %2d  %2d  %2d  %+3d" % [
+        row.text = "%02d   %-25s %3d  %2d  %2d  %2d  %2d  %3d" % [
             position, str(team["name"]), int(team["points"]), int(team["played"]),
             int(team["wins"]), int(team["draws"]), int(team["losses"]), int(team["gd"])
         ]
@@ -291,6 +291,7 @@ func _sell_player(player_id: String) -> void:
 func _refresh() -> void:
     var selected_tab := tabs.current_tab if is_instance_valid(tabs) else 0
     for child in tabs.get_children():
+        tabs.remove_child(child)
         child.queue_free()
     _build_overview_tab()
     _build_squad_tab()
