@@ -108,7 +108,7 @@ func _create_schedule() -> void:
                 "away_score": -1,
                 "played": false
             })
-        var last_team := rotation.pop_back()
+        var last_team: int = rotation.pop_back()
         rotation.insert(1, last_team)
 
     for fixture in first_leg:
