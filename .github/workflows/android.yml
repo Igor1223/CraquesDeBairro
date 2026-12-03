@@ -76,8 +76,7 @@ jobs:
         run: |
           godot --headless --editor --path . --quit
 
-      - name: Run career and league smoke tests
-        continue-on-error: true
+      - name: Run required career and league regression tests
         timeout-minutes: 2
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
