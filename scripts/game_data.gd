@@ -69,6 +69,19 @@ func _player(player_name: String, position: String, rating: int, age: int) -> Di
         "assists": 0
     }
 
+func _normalize_squad() -> void:
+    for i in range(squad.size()):
+        var player: Dictionary = squad[i]
+        if not player.has("id"):
+            player["id"] = "%s_%d" % [str(player.get("name", "atleta")).to_lower(), randi_range(1000, 9999)]
+        player["goals"] = int(player.get("goals", 0))
+        player["assists"] = int(player.get("assists", 0))
+        player["fitness"] = clampi(int(player.get("fitness", 100)), 0, 100)
+        player["rating"] = clampi(int(player.get("rating", 50)), 1, 99)
+        player["age"] = int(player.get("age", 20))
+        player["value"] = int(player.get("value", _player_value(int(player["rating"]), int(player["age"]))))
+        squad[i] = player
+
 func _player_value(rating: int, age: int) -> int:
     return int(rating * rating * 22 * (1.0 if age < 27 else 0.82))
 
@@ -175,9 +188,20 @@ func load_game() -> bool:
     var saved_squad: Variant = config.get_value("squad", "players", squad)
     if saved_squad is Array:
         squad.assign(saved_squad)
+    _normalize_squad()
     var saved_schedule: Variant = config.get_value("league", "schedule", schedule)
     if saved_schedule is Array and saved_schedule.size() == 56:
         schedule.assign(saved_schedule)
+    else:
+        matchday = 0
+        played = 0
+        wins = 0
+        draws = 0
+        losses = 0
+        goals_for = 0
+        goals_against = 0
+        league_points = 0
+        _create_schedule()
     sound_enabled = bool(config.get_value("settings", "sound_enabled", sound_enabled))
     match_speed = float(config.get_value("settings", "match_speed", match_speed))
     return true
