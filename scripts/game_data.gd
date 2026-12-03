@@ -72,24 +72,63 @@ func _player(player_name: String, position: String, rating: int, age: int) -> Di
 func _player_value(rating: int, age: int) -> int:
     return int(rating * rating * 22 * (1.0 if age < 27 else 0.82))
 
+func _team_name(team_id: int) -> String:
+    return club_name if team_id == 0 else OPPONENTS[team_id - 1]
+
 func _create_schedule() -> void:
     schedule.clear()
-    for round_index in range(14):
-        var opponent_index := round_index % OPPONENTS.size()
-        var home_game := round_index < 7
+    var rotation: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7]
+    var first_leg: Array[Dictionary] = []
+    for round_index in range(7):
+        for i in range(4):
+            var home_id := rotation[i]
+            var away_id := rotation[7 - i]
+            if round_index % 2 == 1:
+                var swap_id := home_id
+                home_id = away_id
+                away_id = swap_id
+            first_leg.append({
+                "round": round_index + 1,
+                "home_id": home_id,
+                "away_id": away_id,
+                "home_score": -1,
+                "away_score": -1,
+                "played": false
+            })
+        var last_team := rotation.pop_back()
+        rotation.insert(1, last_team)
+
+    for fixture in first_leg:
+        schedule.append(fixture.duplicate(true))
+    for fixture in first_leg:
         schedule.append({
-            "round": round_index + 1,
-            "opponent": OPPONENTS[opponent_index],
-            "is_home": home_game,
-            "played": false,
-            "club_score": -1,
-            "opponent_score": -1
+            "round": int(fixture["round"]) + 7,
+            "home_id": int(fixture["away_id"]),
+            "away_id": int(fixture["home_id"]),
+            "home_score": -1,
+            "away_score": -1,
+            "played": false
         })
 
+    # Rival matches are simulated so the standings contain a full league table.
+    for i in range(schedule.size()):
+        var fixture: Dictionary = schedule[i]
+        if int(fixture["home_id"]) != 0 and int(fixture["away_id"]) != 0:
+            fixture["home_score"] = randi_range(0, 3)
+            fixture["away_score"] = randi_range(0, 3)
+            fixture["played"] = true
+            schedule[i] = fixture
+
 func current_fixture() -> Dictionary:
-    if schedule.is_empty() or matchday >= schedule.size():
-        return {}
-    return schedule[matchday].duplicate(true)
+    for fixture in schedule:
+        if not bool(fixture.get("played", false)) and (int(fixture["home_id"]) == 0 or int(fixture["away_id"]) == 0):
+            var is_home := int(fixture["home_id"]) == 0
+            return {
+                "round": int(fixture["round"]),
+                "opponent": _team_name(int(fixture["away_id"]) if is_home else int(fixture["home_id"])),
+                "is_home": is_home
+            }
+    return {}
 
 func club_strength() -> float:
     if squad.is_empty():
@@ -145,53 +184,88 @@ func load_game() -> bool:
     if saved_squad is Array:
         squad.assign(saved_squad)
     var saved_schedule: Variant = config.get_value("league", "schedule", schedule)
-    if saved_schedule is Array and saved_schedule.size() == 14:
+    if saved_schedule is Array and saved_schedule.size() == 56:
         schedule.assign(saved_schedule)
     sound_enabled = bool(config.get_value("settings", "sound_enabled", sound_enabled))
     match_speed = float(config.get_value("settings", "match_speed", match_speed))
     return true
 
 func apply_match_result(club_score: int, opponent_score: int) -> void:
-    if matchday >= schedule.size() or bool(schedule[matchday].get("played", false)):
+    var fixture_index := -1
+    for i in range(schedule.size()):
+        var fixture: Dictionary = schedule[i]
+        if not bool(fixture.get("played", false)) and (int(fixture["home_id"]) == 0 or int(fixture["away_id"]) == 0):
+            fixture_index = i
+            break
+    if fixture_index == -1:
         return
-    var fixture: Dictionary = schedule[matchday]
-    fixture["played"] = true
-    fixture["club_score"] = club_score
-    fixture["opponent_score"] = opponent_score
-    schedule[matchday] = fixture
 
-    played += 1
-    goals_for += club_score
-    goals_against += opponent_score
-    if club_score > opponent_score:
-        wins += 1
-        league_points += 3
-        balance += 18000
-    elif club_score == opponent_score:
-        draws += 1
-        league_points += 1
-        balance += 9000
+    var fixture: Dictionary = schedule[fixture_index]
+    if int(fixture["home_id"]) == 0:
+        fixture["home_score"] = club_score
+        fixture["away_score"] = opponent_score
     else:
-        losses += 1
-        balance += 5000
+        fixture["home_score"] = opponent_score
+        fixture["away_score"] = club_score
+    fixture["played"] = true
+    schedule[fixture_index] = fixture
+    matchday += 1
+    _recalculate_club_record()
 
-    var goals_to_assign := club_score
     for i in range(squad.size()):
         var player: Dictionary = squad[i]
         player["fitness"] = maxi(42, int(player.get("fitness", 100)) - randi_range(5, 11))
-        if goals_to_assign > 0 and i >= 5 and randf() < 0.45:
-            player["goals"] = int(player.get("goals", 0)) + 1
-            goals_to_assign -= 1
         squad[i] = player
 
-    matchday += 1
-    if matchday >= schedule.size():
+    if matchday >= 14:
         _finish_season()
+    else:
+        if club_score > opponent_score:
+            balance += 18000
+        elif club_score == opponent_score:
+            balance += 9000
+        else:
+            balance += 5000
     save_game()
 
+func _recalculate_club_record() -> void:
+    played = 0
+    wins = 0
+    draws = 0
+    losses = 0
+    goals_for = 0
+    goals_against = 0
+    league_points = 0
+    for fixture in schedule:
+        if not bool(fixture.get("played", false)):
+            continue
+        var club_is_home := int(fixture["home_id"]) == 0
+        var club_is_away := int(fixture["away_id"]) == 0
+        if not club_is_home and not club_is_away:
+            continue
+        var scored := int(fixture["home_score"]) if club_is_home else int(fixture["away_score"])
+        var conceded := int(fixture["away_score"]) if club_is_home else int(fixture["home_score"])
+        played += 1
+        goals_for += scored
+        goals_against += conceded
+        if scored > conceded:
+            wins += 1
+            league_points += 3
+        elif scored == conceded:
+            draws += 1
+            league_points += 1
+        else:
+            losses += 1
+
 func _finish_season() -> void:
-    var prize := 100000 + league_points * 2500
-    balance += prize
+    var table := league_table()
+    var final_position := 8
+    for i in range(table.size()):
+        if str(table[i]["name"]) == club_name:
+            final_position = i + 1
+            break
+    var prizes := [180000, 140000, 110000, 85000, 65000, 50000, 35000, 20000]
+    balance += int(prizes[final_position - 1])
     season += 1
     matchday = 0
     league_points = 0
@@ -209,31 +283,47 @@ func _finish_season() -> void:
 
 func league_table() -> Array[Dictionary]:
     var rows: Array[Dictionary] = []
-    var club_row := {"name": club_name, "played": played, "wins": wins, "draws": draws, "losses": losses, "gf": goals_for, "ga": goals_against, "points": league_points}
-    club_row["gd"] = goals_for - goals_against
-    rows.append(club_row)
-    for opponent in OPPONENTS:
-        var row := {"name": opponent, "played": 0, "wins": 0, "draws": 0, "losses": 0, "gf": 0, "ga": 0, "points": 0, "gd": 0}
-        for fixture in schedule:
-            if not bool(fixture.get("played", false)) or str(fixture.get("opponent", "")) != opponent:
-                continue
-            var club_score := int(fixture["club_score"])
-            var opponent_score := int(fixture["opponent_score"])
-            row["played"] += 1
-            row["gf"] += opponent_score
-            row["ga"] += club_score
-            if opponent_score > club_score:
-                row["wins"] += 1
-                row["points"] += 3
-            elif opponent_score == club_score:
-                row["draws"] += 1
-                row["points"] += 1
-            else:
-                row["losses"] += 1
-        row["gd"] = int(row["gf"]) - int(row["ga"])
-        rows.append(row)
+    for team_id in range(8):
+        rows.append({
+            "name": _team_name(team_id), "played": 0, "wins": 0, "draws": 0,
+            "losses": 0, "gf": 0, "ga": 0, "points": 0, "gd": 0
+        })
+    for fixture in schedule:
+        if not bool(fixture.get("played", false)):
+            continue
+        var home_id := int(fixture["home_id"])
+        var away_id := int(fixture["away_id"])
+        var home_score := int(fixture["home_score"])
+        var away_score := int(fixture["away_score"])
+        var home_row: Dictionary = rows[home_id]
+        var away_row: Dictionary = rows[away_id]
+        home_row["played"] = int(home_row["played"]) + 1
+        away_row["played"] = int(away_row["played"]) + 1
+        home_row["gf"] = int(home_row["gf"]) + home_score
+        home_row["ga"] = int(home_row["ga"]) + away_score
+        away_row["gf"] = int(away_row["gf"]) + away_score
+        away_row["ga"] = int(away_row["ga"]) + home_score
+        if home_score > away_score:
+            home_row["wins"] = int(home_row["wins"]) + 1
+            away_row["losses"] = int(away_row["losses"]) + 1
+            home_row["points"] = int(home_row["points"]) + 3
+        elif home_score < away_score:
+            away_row["wins"] = int(away_row["wins"]) + 1
+            home_row["losses"] = int(home_row["losses"]) + 1
+            away_row["points"] = int(away_row["points"]) + 3
+        else:
+            home_row["draws"] = int(home_row["draws"]) + 1
+            away_row["draws"] = int(away_row["draws"]) + 1
+            home_row["points"] = int(home_row["points"]) + 1
+            away_row["points"] = int(away_row["points"]) + 1
+        home_row["gd"] = int(home_row["gf"]) - int(home_row["ga"])
+        away_row["gd"] = int(away_row["gf"]) - int(away_row["ga"])
+        rows[home_id] = home_row
+        rows[away_id] = away_row
     rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         if int(a["points"]) == int(b["points"]):
+            if int(a["gd"]) == int(b["gd"]):
+                return int(a["gf"]) > int(b["gf"])
             return int(a["gd"]) > int(b["gd"])
         return int(a["points"]) > int(b["points"])
     )
