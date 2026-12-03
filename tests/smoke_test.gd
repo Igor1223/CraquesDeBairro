@@ -22,6 +22,16 @@ func _run_tests() -> void:
     if not _expect(data.schedule.size() == 56, "A liga precisa ter 56 jogos."): return
     if not _expect(data.current_fixture().size() > 0, "O próximo jogo do clube precisa existir."): return
     if not _expect(data.league_table().size() == 8, "A classificação precisa conter 8 clubes."): return
+    var first_player: Dictionary = data.squad[0]
+    for attribute in ["pace", "shooting", "passing", "defending", "physical", "potential", "morale", "form", "injury_days", "contract_years", "salary", "preferred_foot"]:
+        if not _expect(first_player.has(attribute), "Atleta precisa conter o atributo " + attribute): return
+    if not _expect(data.player_overall(first_player) >= 1, "Overall posicional precisa ser calculado."): return
+    if not _expect(data.payroll_per_week() > 0, "Folha salarial deve ser calculada."): return
+    var legacy_player := {"name": "Atleta antigo", "position": "MEI", "rating": 60, "age": 21}
+    data.squad.append(legacy_player)
+    data._normalize_squad()
+    if not _expect(data.squad.back().has("potential"), "Save antigo precisa receber campos novos na migração."): return
+    data.squad.pop_back()
 
     data.apply_match_result(2, 1)
     print("SMOKE_TEST_FIRST_RESULT")
@@ -37,7 +47,12 @@ func _run_tests() -> void:
     var recruit = data.market[0]
     if not _expect(data.sign_player(str(recruit["id"])), "Contratação válida deve funcionar."): return
     if not _expect(data.squad.size() == 12, "Elenco deve receber o jogador contratado."): return
-    if not _expect(data.train_squad(), "Treinamento deve funcionar com saldo suficiente."): return
+    if not _expect(data.train_squad(), "Treinamento equilibrado deve funcionar com saldo suficiente."): return
+    if not _expect(data.train_focus("technical"), "Treino técnico deve funcionar."): return
+    if not _expect(data.train_focus("recovery"), "Treino de recuperação deve funcionar."): return
+    if not _expect(not data.train_focus("invalid"), "Foco de treino inválido deve ser recusado."): return
+    data.rest_squad()
+    if not _expect(data.available_squad().size() == data.squad.size(), "Elenco sem lesões deve estar disponível."): return
     print("SMOKE_TEST_MARKET_TRAINING_OK")
 
     print("SMOKE_TEST_SEASON_LOOP_START")
