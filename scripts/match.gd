@@ -40,6 +40,7 @@ var speed_button: Button
 func _ready() -> void:
     randomize()
     career_match = not GameData.quick_match_mode
+    speed = GameData.match_speed
     if career_match:
         var fixture := GameData.current_fixture()
         if not fixture.is_empty():
